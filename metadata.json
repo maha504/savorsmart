@@ -1,0 +1,6 @@
+{
+  "name": "SavorSmart",
+  "description": "A context-aware smart recipe & grocery planner that optimizes your nutrition, weekly meal plans, and grocery shopping using Gemini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,101 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Stores user dietary preferences, targets and pantry ingredients",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "dietaryPreferences": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "allergies": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "pantryIngredients": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "dailyCaloriesTarget": { "type": "number" },
+        "dailyProteinTarget": { "type": "number" },
+        "weeklyBudgetLimit": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "email",
+        "dietaryPreferences",
+        "allergies",
+        "pantryIngredients",
+        "dailyCaloriesTarget",
+        "dailyProteinTarget",
+        "weeklyBudgetLimit"
+      ]
+    },
+    "GroceryItem": {
+      "title": "GroceryItem",
+      "description": "A single item in the user's shopping list",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "category": {
+          "type": "string",
+          "enum": ["Produce", "Dairy & Chilled", "Pantry", "Meat & Seafood", "Other"]
+        },
+        "quantity": { "type": "string" },
+        "price": { "type": "number" },
+        "checked": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "category", "quantity", "price", "checked"]
+    },
+    "PlannerDay": {
+      "title": "PlannerDay",
+      "description": "Meal plan for a single day of the week",
+      "type": "object",
+      "properties": {
+        "dayName": { "type": "string" },
+        "dateNumber": { "type": "number" },
+        "meals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "type": { "type": "string", "enum": ["BREAKFAST", "LUNCH", "DINNER"] },
+              "recipeId": { "type": "string" },
+              "customName": { "type": "string" },
+              "calories": { "type": "number" },
+              "protein": { "type": "number" },
+              "carbs": { "type": "number" },
+              "fats": { "type": "number" },
+              "image": { "type": "string" }
+            },
+            "required": ["id", "type"]
+          }
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dayName", "dateNumber", "meals"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profile settings and preferences"
+    },
+    "/users/{userId}/groceries/{itemId}": {
+      "schema": "GroceryItem",
+      "description": "User-specific grocery items"
+    },
+    "/users/{userId}/plannerDays/{dayName}": {
+      "schema": "PlannerDay",
+      "description": "Weekly planner days for the user"
+    }
+  }
+}

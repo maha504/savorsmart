@@ -1,0 +1,134 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Reusable Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Specific Validators ---
+
+    // UserProfile schema validator
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'name',
+        'email',
+        'dietaryPreferences',
+        'allergies',
+        'pantryIngredients',
+        'dailyCaloriesTarget',
+        'dailyProteinTarget',
+        'weeklyBudgetLimit'
+      ]) && data.keys().size() <= 9 // optional updatedAt
+      && data.name is string && data.name.size() > 0 && data.name.size() <= 200
+      && data.email is string && data.email.size() > 0 && data.email.size() <= 200
+      && data.dietaryPreferences is list
+      && data.allergies is list
+      && data.pantryIngredients is list
+      && data.dailyCaloriesTarget is number && data.dailyCaloriesTarget >= 0 && data.dailyCaloriesTarget <= 20000
+      && data.dailyProteinTarget is number && data.dailyProteinTarget >= 0 && data.dailyProteinTarget <= 1000
+      && data.weeklyBudgetLimit is number && data.weeklyBudgetLimit >= 0 && data.weeklyBudgetLimit <= 100000
+      && (!data.keys().hasAny(['updatedAt']) || data.updatedAt is timestamp || data.updatedAt == request.time);
+    }
+
+    // GroceryItem schema validator
+    function isValidGroceryItem(data) {
+      return data.keys().hasAll([
+        'id',
+        'name',
+        'category',
+        'quantity',
+        'price',
+        'checked'
+      ]) && data.keys().size() <= 8 // optional createdAt/updatedAt
+      && data.id is string && isValidId(data.id)
+      && data.name is string && data.name.size() > 0 && data.name.size() <= 200
+      && data.category is string && (
+           data.category == 'Produce' ||
+           data.category == 'Dairy & Chilled' ||
+           data.category == 'Pantry' ||
+           data.category == 'Meat & Seafood' ||
+           data.category == 'Other'
+         )
+      && data.quantity is string && data.quantity.size() <= 100
+      && data.price is number && data.price >= 0 && data.price <= 100000
+      && data.checked is bool;
+    }
+
+    // PlannerDay schema validator
+    function isValidPlannerDay(data) {
+      return data.keys().hasAll([
+        'dayName',
+        'dateNumber',
+        'meals'
+      ]) && data.keys().size() <= 4 // optional updatedAt
+      && data.dayName is string && (
+           data.dayName == 'SUN' ||
+           data.dayName == 'MON' ||
+           data.dayName == 'TUE' ||
+           data.dayName == 'WED' ||
+           data.dayName == 'THU' ||
+           data.dayName == 'FRI' ||
+           data.dayName == 'SAT'
+         )
+      && data.dateNumber is number && data.dateNumber >= 1 && data.dateNumber <= 31
+      && data.meals is list && data.meals.size() <= 10
+      && (data.meals.size() == 0 || (data.meals[0] is map && data.meals[0].keys().hasAll(['id', 'type'])));
+    }
+
+    // --- Path Mappings and Match Blocks ---
+
+    // User profiles matching
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isEmailVerified() && isValidUserProfile(incoming());
+      allow update: if isOwner(userId) && isEmailVerified() && isValidUserProfile(incoming())
+                       && incoming().email == existing().email; // prevent hijacking
+      allow delete: if isOwner(userId);
+
+      // User's nested groceries collection
+      match /groceries/{itemId} {
+        allow read, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isEmailVerified() && isValidId(itemId) && isValidGroceryItem(incoming());
+        allow update: if isOwner(userId) && isEmailVerified() && isValidId(itemId) && isValidGroceryItem(incoming())
+                         && incoming().id == existing().id;
+        allow delete: if isOwner(userId);
+      }
+
+      // User's nested meal planner days collection
+      match /plannerDays/{dayName} {
+        allow read, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isEmailVerified() && isValidId(dayName) && isValidPlannerDay(incoming());
+        allow update: if isOwner(userId) && isEmailVerified() && isValidId(dayName) && isValidPlannerDay(incoming())
+                         && incoming().dayName == existing().dayName;
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}
